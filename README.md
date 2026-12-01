@@ -1,7 +1,13 @@
 # BatteryBar
 
-Bateria do mouse Logitech, do fone Sony e dos AirPods na barra de menus do macOS, com
-ajuste de sensibilidade (DPI) do mouse sem o app da Logitech.
+<!-- PENDENTE: trocar o título acima pelo logo "√battery" (design/logo.svg e
+     design/logo-dark.svg, em <picture>). Os arquivos saem do
+     design-system/tools/build-logo.py do repositório vleineker-site, que
+     ainda não tem a entrada "battery". -->
+
+Um app [vleineker](https://vleineker.com). Bateria do mouse Logitech, do
+fone Sony e dos AirPods na barra de menus do macOS, com ajuste de
+sensibilidade (DPI) do mouse sem o app da Logitech.
 
 App nativo em Swift/AppKit, sem Dock, para macOS 13 ou superior. Um
 arquivo de código, sem dependências, e compila direto com `swiftc`, sem
@@ -16,7 +22,10 @@ Xcode.
   título até voltar.
 - Clique para abrir o menu: bateria de cada aparelho, **Sensibilidade**
   (400, 800, 1200, 1600, 2400 e 3200 DPI), "Atualizar agora", "Abrir ao
-  iniciar sessão" (desligado por padrão) e "Sair".
+  iniciar sessão" (desligado por padrão), "um app vleineker" (abre
+  vleineker.com) e "Sair".
+- Quando sai uma versão nova no GitHub, o menu mostra "Nova versão X
+  disponível"; o clique abre a página da release.
 - As leituras se atualizam a cada 60 segundos e quando o Mac acorda.
 
 ### Sensibilidade e o perfil interno do mouse
@@ -74,6 +83,9 @@ $B --onboard        # devolve o controle ao perfil interno do mouse
   `0x8100` para alternar entre o perfil interno e o modo controlado pelo
   computador. São as únicas escritas feitas no mouse.
 - **Fones:** linha de cada aparelho em `pmset -g accps`.
+- **Versão nova:** uma consulta à última release do repositório no GitHub,
+  no máximo a cada 24 horas. É o único uso de rede do app, e falha em
+  silêncio quando não há conexão.
 
 ## Limitações
 

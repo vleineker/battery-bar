@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<!-- Molde vleineker, rota "cor cheia". Quadrado de 824 em tela de 1024, raio 185. -->
+<rect x="100" y="100" width="824" height="824" rx="185" fill="#1D69B5"/>
+<g transform="translate(267.4 267.4) scale(20.383)"><rect x="2" y="7" width="17" height="10" fill="#FFFFFF"/><rect x="20" y="10" width="2" height="4" fill="#FFFFFF"/><rect x="4" y="9" width="5" height="6" fill="#E8622A"/></g>
+</svg>

@@ -216,6 +216,54 @@ enum AccessoryReader {
     }
 }
 
+// MARK: - Update check (latest GitHub release, at most once every 24 h)
+//
+// Silent on any error or when offline: only exposes something when a newer release exists.
+
+enum UpdateChecker {
+    struct Release { let version: String; let url: URL }
+
+    private static let lastCheckKey = "lastUpdateCheck"
+    private static let endpoint = URL(string: "https://api.github.com/repos/vleineker/battery-bar/releases/latest")!
+
+    /// Main thread only: read by the menu, written by `checkIfDue`'s completion.
+    private(set) static var available: Release?
+
+    /// Call from the main thread. `onFound` runs on the main thread, once, if a newer release exists.
+    static func checkIfDue(onFound: @escaping () -> Void) {
+        guard available == nil else { return }
+        let defaults = UserDefaults.standard
+        if let last = defaults.object(forKey: lastCheckKey) as? Date, Date().timeIntervalSince(last) < 24 * 60 * 60 { return }
+        defaults.set(Date(), forKey: lastCheckKey)
+        URLSession.shared.dataTask(with: endpoint) { data, response, _ in
+            guard let current = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String,
+                  let data = data, (response as? HTTPURLResponse)?.statusCode == 200,
+                  let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let tag = json["tag_name"] as? String,
+                  let html = json["html_url"] as? String, let url = URL(string: html) else { return }
+            let latest = tag.hasPrefix("v") ? String(tag.dropFirst()) : tag
+            guard isNewer(latest, than: current) else { return }
+            DispatchQueue.main.async {
+                available = Release(version: latest, url: url)
+                // No 24 h lock while a newer release exists: the notice comes back after a relaunch.
+                defaults.removeObject(forKey: lastCheckKey)
+                onFound()
+            }
+        }.resume()
+    }
+
+    /// Compares "1.10.2" with "1.9" numerically, component by component (missing = 0).
+    static func isNewer(_ a: String, than b: String) -> Bool {
+        let pa = a.split(separator: ".").map { Int($0) ?? 0 }
+        let pb = b.split(separator: ".").map { Int($0) ?? 0 }
+        for i in 0..<max(pa.count, pb.count) {
+            let x = i < pa.count ? pa[i] : 0, y = i < pb.count ? pb[i] : 0
+            if x != y { return x > y }
+        }
+        return false
+    }
+}
+
 // MARK: - CLI mode (--list)
 
 let args = CommandLine.arguments
@@ -269,7 +317,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
     }
 
-    @objc private func refresh() { run { nil } }
+    @objc private func refresh() {
+        UpdateChecker.checkIfDue { [weak self] in self?.updateMenu() }
+        run { nil }
+    }
 
     /// Runs an optional DPI change, then re-reads everything; serialized and off the main thread.
     private func run(_ change: @escaping () -> LogitechReader.DPIState?) {
@@ -314,8 +365,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             attachment.image = img
             result.append(NSAttributedString(attachment: attachment))
         }
-        result.append(NSAttributedString(string: " \(percent)%", attributes: color.map { [.foregroundColor: $0] } ?? [:]))
-        if reading.charging, let bolt = symbol("bolt.fill", color: .systemYellow) {
+        // Fixed-width digits so the title does not shift when a number changes.
+        var attributes: [NSAttributedString.Key: Any] = [
+            .font: NSFont.monospacedDigitSystemFont(ofSize: NSFont.menuBarFont(ofSize: 0).pointSize, weight: .regular)
+        ]
+        if let color = color { attributes[.foregroundColor] = color }
+        result.append(NSAttributedString(string: " \(percent)%", attributes: attributes))
+        if reading.charging, let bolt = symbol("bolt.fill", color: nil) {
             let attachment = NSTextAttachment()
             attachment.image = bolt
             result.append(NSAttributedString(string: " "))
@@ -385,7 +441,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         add(menu, "Abrir ao iniciar sessão", #selector(toggleLoginItem)).state =
             (SMAppService.mainApp.status == .enabled) ? .on : .off
         menu.addItem(.separator())
+        if let release = UpdateChecker.available {
+            _ = add(menu, "Nova versão \(release.version) disponível", #selector(openRelease))
+            menu.addItem(.separator())
+        }
+        _ = add(menu, "um app vleineker", #selector(openSite))
         menu.addItem(withTitle: "Sair", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+    }
+
+    @objc private func openRelease() {
+        if let url = UpdateChecker.available?.url { NSWorkspace.shared.open(url) }
+    }
+
+    @objc private func openSite() {
+        NSWorkspace.shared.open(URL(string: "https://vleineker.com")!)
     }
 
     @objc private func pickDPI(_ sender: NSMenuItem) {
