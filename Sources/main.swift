@@ -380,12 +380,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ]
         if let color = color { attributes[.foregroundColor] = color }
         result.append(NSAttributedString(string: " \(percent)%", attributes: attributes))
-        if reading.charging, let bolt = symbol("bolt.fill", color: nil) {
-            let attachment = NSTextAttachment()
-            attachment.image = bolt
-            result.append(NSAttributedString(string: " "))
-            result.append(NSAttributedString(attachment: attachment))
-        }
         return result
     }
 

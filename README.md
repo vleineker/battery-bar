@@ -17,8 +17,7 @@ Xcode.
 
 - A barra de menus mostra um ícone para o mouse e um para cada fone ou
   acessório Bluetooth que o macOS lista com bateria, cada um com a
-  porcentagem. Em 15% ou menos o número fica vermelho, e um raio
-  aparece quando o aparelho está carregando.
+  porcentagem. Em 15% ou menos o número fica vermelho.
 - Aparelho sem leitura (dormindo, desligado ou desconectado) some do
   título até voltar.
 - Clique para abrir o menu: bateria de cada aparelho, **Sensibilidade**
