@@ -5,9 +5,9 @@
 </picture>
 <!-- markdownlint-enable MD033 -->
 
-Um app [vleineker](https://vleineker.com). Bateria do mouse Logitech, do
-fone Sony e dos AirPods na barra de menus do macOS, com ajuste de
-sensibilidade (DPI) do mouse sem o app da Logitech.
+Um app [vleineker](https://vleineker.com). Bateria do mouse Logitech e dos
+fones e outros acessórios Bluetooth na barra de menus do macOS, com
+ajuste de sensibilidade (DPI) do mouse sem o app da Logitech.
 
 App nativo em Swift/AppKit, sem Dock, para macOS 13 ou superior. Um
 arquivo de código, sem dependências, e compila direto com `swiftc`, sem
@@ -15,10 +15,10 @@ Xcode.
 
 ## Uso
 
-- A barra de menus mostra um ícone para o mouse, um para o fone e um
-  para os AirPods, cada um com a porcentagem de bateria. Em 15% ou
-  menos o número fica vermelho, e um raio aparece quando o aparelho
-  está carregando.
+- A barra de menus mostra um ícone para o mouse e um para cada fone ou
+  acessório Bluetooth que o macOS lista com bateria, cada um com a
+  porcentagem. Em 15% ou menos o número fica vermelho, e um raio
+  aparece quando o aparelho está carregando.
 - Aparelho sem leitura (dormindo, desligado ou desconectado) some do
   título até voltar.
 - Clique para abrir o menu: bateria de cada aparelho, **Sensibilidade**
@@ -47,10 +47,12 @@ tiver voltado ao perfil interno.
 - **AirPods** por Bluetooth (percentual único, como o macOS informa).
 
 Outros mouses Logitech com HID++ 2.0 em receptor USB devem funcionar para
-a bateria, mas não foram testados. Os nomes dos fones estão fixos em
-`AccessoryReader.sonyHint` e `AccessoryReader.airpodsHint`, em
-`Sources/main.swift`; para outro fone que o macOS liste em
-`pmset -g accps`, basta trocar o nome.
+a bateria, mas não foram testados.
+
+Nenhum nome de fone está fixo no código: aparece qualquer acessório que o
+macOS liste em `pmset -g accps`, com o nome que o macOS dá a ele. O ícone
+sai do nome (AirPods, mouse, teclado; fone para o resto). Outros fones e
+acessórios devem funcionar, mas não foram testados.
 
 ## Instalar
 
@@ -111,7 +113,8 @@ $B --onboard        # devolve o controle ao perfil interno do mouse
 - **Sensibilidade:** recurso `0x2202` para ler e definir o DPI, e recurso
   `0x8100` para alternar entre o perfil interno e o modo controlado pelo
   computador. São as únicas escritas feitas no mouse.
-- **Fones:** linha de cada aparelho em `pmset -g accps`.
+- **Fones e outros acessórios:** uma leitura para cada linha de
+  `pmset -g accps` que não seja a bateria do próprio Mac.
 - **Versão nova:** uma consulta à última release do repositório no GitHub,
   no máximo a cada 24 horas. É o único uso de rede do app, e falha em
   silêncio quando não há conexão.
@@ -122,7 +125,7 @@ $B --onboard        # devolve o controle ao perfil interno do mouse
   desligado.
 - O mouse às vezes não responde ao receptor por alguns instantes; a
   bateria dele some do título até a próxima leitura.
-- O fone só aparece enquanto está conectado ao Mac.
+- Fone e acessório só aparecem enquanto estão conectados ao Mac.
 - Mouse por Bluetooth e receptores Unifying ou Bolt não foram testados.
 
 ## Créditos

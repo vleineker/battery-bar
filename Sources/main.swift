@@ -1,5 +1,5 @@
 // BatteryBar — menu bar battery monitor for a Logitech mouse (USB receiver, HID++ 2.0)
-// plus a Sony WH-1000XM4 headphone and AirPods (Bluetooth, via `pmset -g accps`).
+// plus every Bluetooth accessory macOS reports a battery for (via `pmset -g accps`).
 //
 // Battery is read-only. The only writes to the mouse are DPI and the onboard/host mode switch.
 
@@ -172,22 +172,31 @@ enum LogitechReader {
     }
 }
 
-// MARK: - Sony WH-1000XM4 and AirPods (Bluetooth, via pmset)
+// MARK: - Bluetooth accessories (headphones, AirPods and others, via pmset)
 //
-// Verified against this machine: `pmset -g accps` reports the headphone as a
-// non-internal power source named "-WH-1000XM4 (id=...)" with a current-capacity
-// percentage and a discharging flag. IOPSCopyPowerSourcesInfo/List expose the same
-// data that backs `pmset`, without shelling out and without touching
-// IOBluetoothDevice (which crashed this process when tried).
+// `pmset -g accps` lists each accessory as a non-internal power source, e.g.
+// " -WH-1000XM4 (id=123)\t70%; discharging present: true". No device name is hardcoded:
+// every line that is not the Mac's own battery becomes one reading.
+// IOBluetoothDevice is avoided on purpose (it crashed this process when tried).
+
+struct Accessory {
+    var name: String
+    var reading: BatteryReading
+
+    /// SF Symbol picked from the name macOS reports; headphones when nothing else matches.
+    var symbolName: String {
+        let n = name.lowercased()
+        if n.contains("airpods") { return "airpods" }
+        if n.contains("mouse") { return "computermouse.fill" }
+        if n.contains("keyboard") || n.contains("teclado") { return "keyboard" }
+        return "headphones"
+    }
+}
 
 enum AccessoryReader {
-    static let sonyHint = "WH-1000XM4"
-    static let airpodsHint = "AirPods"
-
-    /// Runs `pmset -g accps` once; parse it per device with `reading(named:in:)`.
+    /// Runs `pmset -g accps` once; nil if it could not run.
     static func snapshot() -> String? {
         // The public IOPSCopyPowerSourcesList omits accessories; `pmset -g accps` lists them.
-        // Line format: " -WH-1000XM4 (id=123)\t70%; discharging present: true"
         let task = Process()
         task.executableURL = URL(fileURLWithPath: "/usr/bin/pmset")
         task.arguments = ["-g", "accps"]
@@ -197,22 +206,26 @@ enum AccessoryReader {
         guard (try? task.run()) != nil else { return nil }
         let data = pipe.fileHandleForReading.readDataToEndOfFile()
         task.waitUntilExit()
-        // Lossy decode: pmset emits a non-UTF-8 byte for the curly apostrophe in
-        // "Vitor’s AirPods", which makes a strict UTF-8 decode return nil for the whole output.
-        return String(decoding: data, as: UTF8.self)
+        // pmset emits a non-UTF-8 byte for the curly apostrophe in names like "Ana’s AirPods",
+        // which makes a strict UTF-8 decode fail for the whole output: fall back to Mac Roman.
+        return String(data: data, encoding: .utf8) ?? String(data: data, encoding: .macOSRoman)
+            ?? String(decoding: data, as: UTF8.self)
     }
 
-    static func reading(named nameHint: String, in output: String?) -> BatteryReading {
-        guard let output = output else {
-            return BatteryReading(connected: false, percent: nil, charging: false, raw: "pmset failed to run")
-        }
-        for line in output.split(separator: "\n") where line.contains(nameHint) {
+    static func accessories(in output: String?) -> [Accessory] {
+        guard let output = output else { return [] }
+        var result: [Accessory] = []
+        for line in output.split(separator: "\n") {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            guard trimmed.hasPrefix("-"), !trimmed.hasPrefix("-InternalBattery"),
+                  let idRange = trimmed.range(of: " (id=") else { continue }
+            let name = String(trimmed[trimmed.index(after: trimmed.startIndex)..<idRange.lowerBound])
             let fields = line.split(separator: "\t").last.map(String.init) ?? ""
             let percent = Int(fields.prefix { $0.isNumber })
             let charging = fields.contains("; charging") || fields.contains("; charged")
-            return BatteryReading(connected: true, percent: percent, charging: charging, raw: line.trimmingCharacters(in: .whitespaces))
+            result.append(Accessory(name: name, reading: BatteryReading(connected: true, percent: percent, charging: charging, raw: trimmed)))
         }
-        return BatteryReading(connected: false, percent: nil, charging: false, raw: "no \"\(nameHint)\" line in pmset -g accps (disconnected)")
+        return result
     }
 }
 
@@ -288,9 +301,9 @@ if args.contains("--list") {
         print("\(label): connected=\(r.connected) percent=\(pct) charging=\(r.charging) raw=\"\(r.raw)\"")
     }
     line("mouse-logitech", LogitechReader.read())
-    let accessories = AccessoryReader.snapshot()
-    line("headphone-sony-wh1000xm4", AccessoryReader.reading(named: AccessoryReader.sonyHint, in: accessories))
-    line("airpods", AccessoryReader.reading(named: AccessoryReader.airpodsHint, in: accessories))
+    let accessories = AccessoryReader.accessories(in: AccessoryReader.snapshot())
+    for accessory in accessories { line("accessory \"\(accessory.name)\"", accessory.reading) }
+    if accessories.isEmpty { print("accessory: nenhum em pmset -g accps") }
     print(dpiLine(LogitechReader.readDPI()))
     exit(0)
 }
@@ -301,8 +314,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem!
     private var timer: Timer?
     private var mouseReading = BatteryReading(connected: false, percent: nil, charging: false, raw: "")
-    private var sonyReading = BatteryReading(connected: false, percent: nil, charging: false, raw: "")
-    private var airpodsReading = BatteryReading(connected: false, percent: nil, charging: false, raw: "")
+    private var accessories: [Accessory] = []
     private var dpiState: LogitechReader.DPIState?
     private let hidQueue = DispatchQueue(label: "batterybar.hid")
     private let presets = [400, 800, 1200, 1600, 2400, 3200]
@@ -331,13 +343,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // The mouse may fall back to its onboard profile after a power cycle: re-apply the chosen DPI.
             let saved = UserDefaults.standard.integer(forKey: "dpi")
             if saved > 0, let d = dpi, d.current != saved || !d.hostMode { dpi = LogitechReader.setDPI(saved) }
-            let accessories = AccessoryReader.snapshot()
-            let sony = AccessoryReader.reading(named: AccessoryReader.sonyHint, in: accessories)
-            let airpods = AccessoryReader.reading(named: AccessoryReader.airpodsHint, in: accessories)
+            let accessories = AccessoryReader.accessories(in: AccessoryReader.snapshot())
             DispatchQueue.main.async {
                 self?.mouseReading = mouse
-                self?.sonyReading = sony
-                self?.airpodsReading = airpods
+                self?.accessories = accessories
                 self?.dpiState = dpi
                 self?.updateTitle()
                 self?.updateMenu()
@@ -382,11 +391,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func updateTitle() {
         let title = NSMutableAttributedString()
-        let segments = [
-            segment(symbolName: "computermouse.fill", reading: mouseReading),
-            segment(symbolName: "headphones", reading: sonyReading),
-            segment(symbolName: "airpods", reading: airpodsReading)
-        ].compactMap { $0 }
+        let segments = ([segment(symbolName: "computermouse.fill", reading: mouseReading)]
+            + accessories.map { segment(symbolName: $0.symbolName, reading: $0.reading) }).compactMap { $0 }
         // Nothing to show: hide the item. The 60s timer and wake observer bring it back.
         statusItem.isVisible = !segments.isEmpty
         for (i, seg) in segments.enumerated() {
@@ -421,8 +427,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let menu = statusItem.menu else { return }
         menu.removeAllItems()
         _ = add(menu, deviceLine("Mouse Logitech", mouseReading), nil)
-        _ = add(menu, deviceLine("Fone Sony WH-1000XM4", sonyReading), nil)
-        _ = add(menu, deviceLine("AirPods", airpodsReading), nil)
+        for accessory in accessories { _ = add(menu, deviceLine(accessory.name, accessory.reading), nil) }
         menu.addItem(.separator())
         let dpiItem = add(menu, dpiState.map { "Sensibilidade: \($0.current) DPI" } ?? "Sensibilidade: mouse sem resposta", nil)
         if let state = dpiState {
