@@ -15,9 +15,10 @@ Xcode.
 
 ## Uso
 
-- A barra de menus mostra um ícone de mouse e um de fone, cada um com a
-  porcentagem de bateria. Em 15% ou menos o número fica vermelho, e um
-  raio aparece quando o aparelho está carregando.
+- A barra de menus mostra um ícone para o mouse, um para o fone e um
+  para os AirPods, cada um com a porcentagem de bateria. Em 15% ou
+  menos o número fica vermelho, e um raio aparece quando o aparelho
+  está carregando.
 - Aparelho sem leitura (dormindo, desligado ou desconectado) some do
   título até voltar.
 - Clique para abrir o menu: bateria de cada aparelho, **Sensibilidade**
@@ -53,6 +54,33 @@ a bateria, mas não foram testados. Os nomes dos fones estão fixos em
 
 ## Instalar
 
+### Pelo zip (Releases)
+
+1. Baixe `BatteryBar-x.y.zip` na página de
+   [Releases](https://github.com/vleineker/battery-bar/releases/latest).
+2. Descompacte e mova `BatteryBar.app` para `~/Applications` (ou
+   `/Applications`).
+3. Abra o app.
+
+O macOS vai avisar que o app não foi verificado: a assinatura é local
+(ad-hoc), sem conta de desenvolvedor Apple. O código é aberto e dá para
+compilar você mesmo.
+
+- **macOS 15 ou superior**: depois do primeiro clique bloqueado, vá em
+  **Ajustes do Sistema > Privacidade e Segurança**, role até o aviso
+  sobre o BatteryBar e clique **Abrir Mesmo Assim**. Só precisa uma vez.
+- **macOS 13 e 14**: botão direito no app > **Abrir** > **Abrir**.
+- **Pelo terminal**, sem passar pelo aviso:
+
+  ```bash
+  xattr -d com.apple.quarantine ~/Applications/BatteryBar.app
+  ```
+
+O ícone só aparece na barra de menus quando algum aparelho tem leitura
+de bateria.
+
+### Pelo código
+
 Precisa do Command Line Tools (`xcode-select --install`).
 
 ```bash
@@ -62,7 +90,8 @@ cd battery-bar
 open build/BatteryBar.app
 ```
 
-O app é assinado localmente (ad-hoc) pelo `build.sh`. Para mantê-lo, copie
+Compila localmente um binário universal (Apple Silicon e Intel), com
+assinatura local (ad-hoc). Para manter o app, copie
 `build/BatteryBar.app` para `~/Applications`.
 
 ## Linha de comando
@@ -95,6 +124,8 @@ $B --onboard        # devolve o controle ao perfil interno do mouse
   bateria dele some do título até a próxima leitura.
 - O fone só aparece enquanto está conectado ao Mac.
 - Mouse por Bluetooth e receptores Unifying ou Bolt não foram testados.
+- O logo do app ainda não existe: o título em texto no topo deste README
+  fica no lugar até ele ser gerado.
 
 ## Créditos
 
