@@ -1,9 +1,9 @@
-# BatteryBar
-
-<!-- PENDENTE: trocar o título acima pelo logo "√battery" (design/logo.svg e
-     design/logo-dark.svg, em <picture>). Os arquivos saem do
-     design-system/tools/build-logo.py do repositório vleineker-site, que
-     ainda não tem a entrada "battery". -->
+<!-- markdownlint-disable MD033 MD041 -->
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="design/logo-dark.svg">
+  <img src="design/logo.svg" alt="BatteryBar" height="46">
+</picture>
+<!-- markdownlint-enable MD033 -->
 
 Um app [vleineker](https://vleineker.com). Bateria do mouse Logitech, do
 fone Sony e dos AirPods na barra de menus do macOS, com ajuste de
@@ -124,8 +124,6 @@ $B --onboard        # devolve o controle ao perfil interno do mouse
   bateria dele some do título até a próxima leitura.
 - O fone só aparece enquanto está conectado ao Mac.
 - Mouse por Bluetooth e receptores Unifying ou Bolt não foram testados.
-- O logo do app ainda não existe: o título em texto no topo deste README
-  fica no lugar até ele ser gerado.
 
 ## Créditos
 
